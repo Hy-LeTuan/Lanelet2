@@ -41,6 +41,7 @@ using internal::GraphType;
 using internal::LaneletVertexId;
 using internal::RoutingGraphGraph;
 using internal::VertexVisitInformation;
+using internal::ContractionHierarchySearch;
 
 template <typename T>
 T reservedVector(size_t size) {
@@ -352,6 +353,31 @@ Optional<PathT> shortestPathImpl(const PrimT& from, const PrimT& to, RoutingCost
   return {};
 }
 
+template <typename PathT, typename PrimT>
+Optional<PathT> shortestPathCHImpl(const PrimT& from, const PrimT& to, RoutingCostId routingCostId, bool withLaneChanges,
+                                 bool withAreas, const internal::RoutingGraphGraph& graph) {
+  auto startVertex = graph.getVertex(from);
+  auto endVertex = graph.getVertex(to);
+  if (!startVertex || !endVertex) {
+    return {};
+  }
+  auto filteredGraph =
+      withLaneChanges
+          ? withAreas ? graph.withAreasAndLaneChanges(routingCostId) : graph.withLaneChanges(routingCostId)
+          : withAreas ? graph.withAreasWithoutLaneChanges(routingCostId) : graph.withoutLaneChanges(routingCostId);
+
+  ContractionHierarchySearch<FilteredRoutingGraph> ch(filteredGraph);
+  auto result = ch.query(*startVertex, *endVertex);
+
+  if (!result) {
+      return {};
+  }
+
+  return PathT{
+      ch.template buildCHPath<PrimT>(*result)
+  };
+}
+
 template <typename RetT, typename Primitives, typename ShortestPathFunc>
 Optional<RetT> shortestPathViaImpl(Primitives routePoints, ShortestPathFunc&& shortestPath) {
   Primitives path;
@@ -392,6 +418,15 @@ Optional<Route> RoutingGraph::getRoute(const ConstLanelet& from, const ConstLane
   return internal::RouteBuilder(*graph_).getRouteFromShortestPath(*optPath, withLaneChanges, routingCostId);
 }
 
+Optional<Route> RoutingGraph::getRouteCH(const ConstLanelet& from, const ConstLanelet& to, RoutingCostId routingCostId,
+                                       bool withLaneChanges) const {
+  auto optPath{shortestPathCH(from, to, routingCostId, withLaneChanges)};
+  if (!optPath) {
+    return {};
+  }
+  return internal::RouteBuilder(*graph_).getRouteFromShortestPath(*optPath, withLaneChanges, routingCostId);
+}
+
 Optional<Route> RoutingGraph::getRouteVia(const ConstLanelet& from, const ConstLanelets& via, const ConstLanelet& to,
                                           RoutingCostId routingCostId, bool withLaneChanges) const {
   auto optPath{shortestPathVia(from, via, to, routingCostId, withLaneChanges)};
@@ -404,6 +439,11 @@ Optional<Route> RoutingGraph::getRouteVia(const ConstLanelet& from, const ConstL
 Optional<LaneletPath> RoutingGraph::shortestPath(const ConstLanelet& from, const ConstLanelet& to,
                                                  RoutingCostId routingCostId, bool withLaneChanges) const {
   return shortestPathImpl<LaneletPath, ConstLanelet>(from, to, routingCostId, withLaneChanges, false, *graph_);
+}
+
+Optional<LaneletPath> RoutingGraph::shortestPathCH(const ConstLanelet& from, const ConstLanelet& to,
+                                                 RoutingCostId routingCostId, bool withLaneChanges) const {
+  return shortestPathCHImpl<LaneletPath, ConstLanelet>(from, to, routingCostId, withLaneChanges, false, *graph_);
 }
 
 Optional<LaneletOrAreaPath> RoutingGraph::shortestPathIncludingAreas(const ConstLaneletOrArea& from,

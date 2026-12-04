@@ -106,6 +106,10 @@ class RoutingGraph {
   Optional<Route> getRoute(const ConstLanelet& from, const ConstLanelet& to, RoutingCostId routingCostId = {},
                            bool withLaneChanges = true) const;
 
+  // TODO: add descriptions
+  Optional<Route> getRouteCH(const ConstLanelet& from, const ConstLanelet& to, RoutingCostId routingCostId = {},
+                           bool withLaneChanges = true) const;
+
   /** @brief Get a driving route from 'start' to 'end' lanelets while going via other lanelets
    *  @param from Start lanelet to find a shortest path
    *  @param via Other lanelets to visit (in this order)
@@ -131,6 +135,9 @@ class RoutingGraph {
    *  @param routingCostId ID of RoutingCost module to determine shortest path
    *  @param withLaneChanges if false, the shortest path will not contain lane changes */
   Optional<LaneletPath> shortestPath(const ConstLanelet& from, const ConstLanelet& to, RoutingCostId routingCostId = {},
+                                     bool withLaneChanges = true) const;
+
+  Optional<LaneletPath> shortestPathCH(const ConstLanelet& from, const ConstLanelet& to, RoutingCostId routingCostId = {},
                                      bool withLaneChanges = true) const;
 
   /** @brief Retrieve a shortest path between 'start' and 'end' that may contain Areas.
